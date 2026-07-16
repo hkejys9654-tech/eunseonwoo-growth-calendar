@@ -4,6 +4,8 @@
 
 아이별 건강·학습 기록을 달력 아이콘으로 확인하고, 날짜를 눌러 Bottom Sheet에서 10초 안에 자동 저장하는 Flutter 앱입니다.
 
+**웹 앱:** https://hkejys9654-tech.github.io/eunseonwoo-growth-calendar/
+
 ## 주요 기능
 
 - 실행 즉시 보이는 월간 성장 달력
