@@ -36,11 +36,19 @@ void main() {
     expect(viewModel.recordFor('eunwoo', date, custom.id)?.numberValue, '800');
     expect(viewModel.recordFor('seonwoo', date, custom.id), isNull);
 
+    final legacyChildren = store.state!['children'] as List<dynamic>;
+    (legacyChildren[0] as Map<String, dynamic>)['birthday'] =
+        '2018-04-12T00:00:00.000';
+    (legacyChildren[1] as Map<String, dynamic>)['birthday'] =
+        '2021-09-03T00:00:00.000';
+
     final restored = GrowthCalendarViewModel(store);
     await restored.load();
     expect(restored.categoryById(custom.id)?.title, '수분섭취');
     expect(restored.recordFor('eunwoo', date, custom.id)?.memo, '물 잘 마심');
     expect(restored.textScaleStep, 5);
+    expect(restored.children[0].birthday, DateTime(2020, 3, 23));
+    expect(restored.children[1].birthday, DateTime(2022, 8, 12));
 
     final backup = viewModel.exportBackupJson();
     final backupTarget = GrowthCalendarViewModel(_MemoryStore());

@@ -305,6 +305,7 @@ class GrowthCalendarViewModel extends ChangeNotifier {
             Map<String, dynamic>.from(item as Map<dynamic, dynamic>),
           ),
         )
+        .map(_correctKnownBirthday)
         .toList();
     if (nextChildren.isEmpty) {
       throw const FormatException('아이 정보가 없는 백업 파일입니다.');
@@ -352,6 +353,20 @@ class GrowthCalendarViewModel extends ChangeNotifier {
         : (requestedScale > 5 ? 5 : requestedScale);
   }
 
+  ChildProfile _correctKnownBirthday(ChildProfile child) {
+    final birthday = switch (child.id) {
+      'eunwoo' => DateTime(2020, 3, 23),
+      'seonwoo' => DateTime(2022, 8, 12),
+      _ => child.birthday,
+    };
+    return ChildProfile(
+      id: child.id,
+      name: child.name,
+      emoji: child.emoji,
+      birthday: birthday,
+    );
+  }
+
   void _seedInitialState() {
     _children
       ..clear()
@@ -360,13 +375,13 @@ class GrowthCalendarViewModel extends ChangeNotifier {
           id: 'eunwoo',
           name: '은우',
           emoji: '👦',
-          birthday: DateTime(2018, 4, 12),
+          birthday: DateTime(2020, 3, 23),
         ),
         ChildProfile(
           id: 'seonwoo',
           name: '선우',
           emoji: '👶',
-          birthday: DateTime(2021, 9, 3),
+          birthday: DateTime(2022, 8, 12),
         ),
       ]);
     _categories.clear();

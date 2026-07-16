@@ -107,7 +107,12 @@ class _ChildCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final age = DateTime.now().year - child.birthday.year;
+    final now = DateTime.now();
+    var age = now.year - child.birthday.year;
+    final birthdayPassed =
+        now.month > child.birthday.month ||
+        (now.month == child.birthday.month && now.day >= child.birthday.day);
+    if (!birthdayPassed) age -= 1;
     return Card(
       color: isActive ? AppColors.skyPale : AppColors.surface,
       shape: RoundedRectangleBorder(
