@@ -30,6 +30,7 @@ void main() {
       numberValue: '800',
       memo: '물 잘 마심',
     );
+    viewModel.setTextScaleStep(5);
     await Future<void>.delayed(Duration.zero);
 
     expect(viewModel.recordFor('eunwoo', date, custom.id)?.numberValue, '800');
@@ -39,6 +40,27 @@ void main() {
     await restored.load();
     expect(restored.categoryById(custom.id)?.title, '수분섭취');
     expect(restored.recordFor('eunwoo', date, custom.id)?.memo, '물 잘 마심');
+    expect(restored.textScaleStep, 5);
+
+    final backup = viewModel.exportBackupJson();
+    final backupTarget = GrowthCalendarViewModel(_MemoryStore());
+    await backupTarget.load();
+    await backupTarget.restoreFromBackupJson(backup);
+    expect(backupTarget.textScaleStep, 5);
+    expect(
+      backupTarget.recordFor('eunwoo', date, custom.id)?.numberValue,
+      '800',
+    );
+  });
+
+  test('잘못된 백업 파일은 거부한다', () async {
+    final viewModel = GrowthCalendarViewModel(_MemoryStore());
+    await viewModel.load();
+
+    expect(
+      () => viewModel.restoreFromBackupJson('{"wrong": true}'),
+      throwsA(isA<FormatException>()),
+    );
   });
 }
 

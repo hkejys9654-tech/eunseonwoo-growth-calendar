@@ -7,9 +7,10 @@ import '../widgets/calendar_month.dart';
 import 'category_manager_screen.dart';
 import 'child_picker_screen.dart';
 import 'quick_record_sheet.dart';
+import 'settings_panel.dart';
 import 'statistics_panel.dart';
 
-enum AppSection { health, study, statistics }
+enum AppSection { health, study, statistics, settings }
 
 class GrowthCalendarScreen extends StatefulWidget {
   const GrowthCalendarScreen({required this.viewModel, super.key});
@@ -55,7 +56,9 @@ class _GrowthCalendarScreenState extends State<GrowthCalendarScreen> {
                                   ),
                                 ),
                               ),
-                              onManageTap: _section == AppSection.statistics
+                              onManageTap:
+                                  _section == AppSection.statistics ||
+                                      _section == AppSection.settings
                                   ? null
                                   : () => Navigator.push(
                                       context,
@@ -82,33 +85,37 @@ class _GrowthCalendarScreenState extends State<GrowthCalendarScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       sliver: SliverToBoxAdapter(
-                        child: _section == AppSection.statistics
-                            ? StatisticsPanel(
+                        child: switch (_section) {
+                          AppSection.statistics => StatisticsPanel(
+                            viewModel: widget.viewModel,
+                            childId: child.id,
+                          ),
+                          AppSection.settings => SettingsPanel(
+                            viewModel: widget.viewModel,
+                          ),
+                          _ => Column(
+                            children: [
+                              MonthNavigator(
+                                month: widget.viewModel.focusedMonth,
+                                onPrevious: widget.viewModel.previousMonth,
+                                onNext: widget.viewModel.nextMonth,
+                                onToday: widget.viewModel.goToToday,
+                              ),
+                              const SizedBox(height: 13),
+                              CalendarMonth(
                                 viewModel: widget.viewModel,
                                 childId: child.id,
-                              )
-                            : Column(
-                                children: [
-                                  MonthNavigator(
-                                    month: widget.viewModel.focusedMonth,
-                                    onPrevious: widget.viewModel.previousMonth,
-                                    onNext: widget.viewModel.nextMonth,
-                                    onToday: widget.viewModel.goToToday,
-                                  ),
-                                  const SizedBox(height: 13),
-                                  CalendarMonth(
-                                    viewModel: widget.viewModel,
-                                    childId: child.id,
-                                    month: widget.viewModel.focusedMonth,
-                                    kind: _kind,
-                                    onDateTap: (date) =>
-                                        _openRecordSheet(child.id, date, _kind),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  _CalendarHint(kind: _kind),
-                                  const SizedBox(height: 28),
-                                ],
+                                month: widget.viewModel.focusedMonth,
+                                kind: _kind,
+                                onDateTap: (date) =>
+                                    _openRecordSheet(child.id, date, _kind),
                               ),
+                              const SizedBox(height: 12),
+                              _CalendarHint(kind: _kind),
+                              const SizedBox(height: 28),
+                            ],
+                          ),
+                        },
                       ),
                     ),
                   ],
@@ -253,6 +260,12 @@ class _SectionTabs extends StatelessWidget {
             icon: '📊',
             selected: selected == AppSection.statistics,
             onTap: () => onChanged(AppSection.statistics),
+          ),
+          _SectionTab(
+            label: '설정',
+            icon: '⚙️',
+            selected: selected == AppSection.settings,
+            onTap: () => onChanged(AppSection.settings),
           ),
         ],
       ),

@@ -19,11 +19,23 @@ class EunSeonWooApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: '은선우 · 우리 아이 성장 캘린더',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: GrowthCalendarScreen(viewModel: viewModel),
+    return AnimatedBuilder(
+      animation: viewModel,
+      builder: (context, _) => MaterialApp(
+        title: '은선우 · 우리 아이 성장 캘린더',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        builder: (context, child) {
+          final mediaQuery = MediaQuery.of(context);
+          return MediaQuery(
+            data: mediaQuery.copyWith(
+              textScaler: TextScaler.linear(viewModel.textScaleFactor),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+        home: GrowthCalendarScreen(viewModel: viewModel),
+      ),
     );
   }
 }

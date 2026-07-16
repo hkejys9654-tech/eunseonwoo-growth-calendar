@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -16,11 +17,16 @@ class GrowthCalendarViewModel extends ChangeNotifier {
 
   String _activeChildId = 'eunwoo';
   DateTime _focusedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  int _textScaleStep = 3;
+
+  static const _textScaleFactors = <double>[0.82, 0.92, 1.0, 1.12, 1.25];
 
   List<ChildProfile> get children => List.unmodifiable(_children);
   List<GrowthRecord> get records => List.unmodifiable(_records);
   String get activeChildId => _activeChildId;
   DateTime get focusedMonth => _focusedMonth;
+  int get textScaleStep => _textScaleStep;
+  double get textScaleFactor => _textScaleFactors[_textScaleStep - 1];
 
   ChildProfile get activeChild => _children.firstWhere(
     (child) => child.id == _activeChildId,
@@ -36,28 +42,7 @@ class GrowthCalendarViewModel extends ChangeNotifier {
     }
 
     try {
-      _children
-        ..clear()
-        ..addAll(
-          (state['children'] as List<dynamic>).map(
-            (item) => ChildProfile.fromJson(item as Map<String, dynamic>),
-          ),
-        );
-      _categories
-        ..clear()
-        ..addAll(
-          (state['categories'] as List<dynamic>).map(
-            (item) => RecordCategory.fromJson(item as Map<String, dynamic>),
-          ),
-        );
-      _records
-        ..clear()
-        ..addAll(
-          (state['records'] as List<dynamic>).map(
-            (item) => GrowthRecord.fromJson(item as Map<String, dynamic>),
-          ),
-        );
-      _activeChildId = state['activeChildId'] as String? ?? _children.first.id;
+      _replaceState(state);
     } catch (_) {
       _seedInitialState();
       await _persist();
@@ -69,6 +54,38 @@ class GrowthCalendarViewModel extends ChangeNotifier {
     _activeChildId = childId;
     notifyListeners();
     unawaited(_persist());
+  }
+
+  void setTextScaleStep(int step) {
+    final normalized = step < 1 ? 1 : (step > 5 ? 5 : step);
+    if (_textScaleStep == normalized) return;
+    _textScaleStep = normalized;
+    notifyListeners();
+    unawaited(_persist());
+  }
+
+  String exportBackupJson() {
+    return const JsonEncoder.withIndent('  ').convert({
+      'format': 'eunseonwoo-backup',
+      'version': 1,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'data': _stateSnapshot(),
+    });
+  }
+
+  Future<void> restoreFromBackupJson(String raw) async {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('올바른 은선우 백업 파일이 아닙니다.');
+    }
+    final format = decoded['format'];
+    final source = decoded['data'];
+    if (format != 'eunseonwoo-backup' || source is! Map<String, dynamic>) {
+      throw const FormatException('올바른 은선우 백업 파일이 아닙니다.');
+    }
+    _replaceState(source);
+    await _persist();
+    notifyListeners();
   }
 
   void previousMonth() {
@@ -271,12 +288,69 @@ class GrowthCalendarViewModel extends ChangeNotifier {
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  Future<void> _persist() => _store.write({
+  Map<String, dynamic> _stateSnapshot() => {
     'activeChildId': _activeChildId,
+    'textScaleStep': _textScaleStep,
     'children': _children.map((item) => item.toJson()).toList(),
     'categories': _categories.map((item) => item.toJson()).toList(),
     'records': _records.map((item) => item.toJson()).toList(),
-  });
+  };
+
+  Future<void> _persist() => _store.write(_stateSnapshot());
+
+  void _replaceState(Map<String, dynamic> state) {
+    final nextChildren = (state['children'] as List<dynamic>)
+        .map(
+          (item) => ChildProfile.fromJson(
+            Map<String, dynamic>.from(item as Map<dynamic, dynamic>),
+          ),
+        )
+        .toList();
+    if (nextChildren.isEmpty) {
+      throw const FormatException('아이 정보가 없는 백업 파일입니다.');
+    }
+
+    final childIds = nextChildren.map((item) => item.id).toSet();
+    final nextCategories = (state['categories'] as List<dynamic>)
+        .map(
+          (item) => RecordCategory.fromJson(
+            Map<String, dynamic>.from(item as Map<dynamic, dynamic>),
+          ),
+        )
+        .where((item) => childIds.contains(item.childId))
+        .toList();
+    final categoryIds = nextCategories.map((item) => item.id).toSet();
+    final nextRecords = (state['records'] as List<dynamic>)
+        .map(
+          (item) => GrowthRecord.fromJson(
+            Map<String, dynamic>.from(item as Map<dynamic, dynamic>),
+          ),
+        )
+        .where(
+          (item) =>
+              childIds.contains(item.childId) &&
+              categoryIds.contains(item.categoryId),
+        )
+        .toList();
+
+    final requestedActiveId = state['activeChildId'] as String?;
+    final requestedScale = (state['textScaleStep'] as num?)?.toInt() ?? 3;
+    _children
+      ..clear()
+      ..addAll(nextChildren);
+    _categories
+      ..clear()
+      ..addAll(nextCategories);
+    _records
+      ..clear()
+      ..addAll(nextRecords);
+    _activeChildId = childIds.contains(requestedActiveId)
+        ? requestedActiveId!
+        : nextChildren.first.id;
+    _textScaleStep = requestedScale < 1
+        ? 1
+        : (requestedScale > 5 ? 5 : requestedScale);
+  }
 
   void _seedInitialState() {
     _children
@@ -303,6 +377,7 @@ class GrowthCalendarViewModel extends ChangeNotifier {
       ..clear()
       ..addAll(_demoRecords());
     _activeChildId = 'eunwoo';
+    _textScaleStep = 3;
   }
 
   List<RecordCategory> _defaultCategories(String childId) {

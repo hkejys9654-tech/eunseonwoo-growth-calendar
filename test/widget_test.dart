@@ -20,7 +20,14 @@ void main() {
     expect(find.text('건강'), findsOneWidget);
     expect(find.text('학습'), findsOneWidget);
     expect(find.text('통계'), findsOneWidget);
+    expect(find.text('설정'), findsOneWidget);
     expect(find.byTooltip('다음 달'), findsOneWidget);
     expect(find.byIcon(Icons.touch_app_rounded), findsOneWidget);
+
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+    expect(find.text('글씨 크기'), findsOneWidget);
+    expect(find.text('데이터 내보내기'), findsOneWidget);
+    expect(find.text('데이터 복구'), findsOneWidget);
   });
 }
