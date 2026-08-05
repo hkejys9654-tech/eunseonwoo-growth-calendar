@@ -4,6 +4,7 @@ import '../models/growth_models.dart';
 import '../theme/app_theme.dart';
 import '../viewmodels/growth_calendar_view_model.dart';
 import '../widgets/calendar_month.dart';
+import '../widgets/keyboard_safe_bottom_sheet.dart';
 import 'category_manager_screen.dart';
 import 'child_picker_screen.dart';
 import 'quick_record_sheet.dart';
@@ -137,11 +138,13 @@ class _GrowthCalendarScreenState extends State<GrowthCalendarScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => QuickRecordSheet(
-        viewModel: widget.viewModel,
-        childId: childId,
-        date: date,
-        kind: kind,
+      builder: (_) => KeyboardSafeBottomSheet(
+        child: QuickRecordSheet(
+          viewModel: widget.viewModel,
+          childId: childId,
+          date: date,
+          kind: kind,
+        ),
       ),
     );
   }

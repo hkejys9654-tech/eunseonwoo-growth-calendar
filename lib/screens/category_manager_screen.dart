@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/growth_models.dart';
 import '../theme/app_theme.dart';
 import '../viewmodels/growth_calendar_view_model.dart';
+import '../widgets/keyboard_safe_bottom_sheet.dart';
 
 class CategoryManagerScreen extends StatelessWidget {
   const CategoryManagerScreen({
@@ -139,11 +140,13 @@ class CategoryManagerScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => CategoryEditorSheet(
-        childId: childId,
-        kind: kind,
-        nextOrder: categoryCount,
-        category: category,
+      builder: (_) => KeyboardSafeBottomSheet(
+        child: CategoryEditorSheet(
+          childId: childId,
+          kind: kind,
+          nextOrder: categoryCount,
+          category: category,
+        ),
       ),
     );
     if (result != null) viewModel.upsertCategory(result);
@@ -378,12 +381,8 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
       maxChildSize: .96,
       builder: (context, controller) => ListView(
         controller: controller,
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          24 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
           Text(
             widget.category == null ? '새 항목 만들기' : '항목 수정',
@@ -398,6 +397,8 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
           TextField(
             controller: _titleController,
             autofocus: widget.category == null,
+            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
+            onTapOutside: (_) => FocusScope.of(context).unfocus(),
             decoration: const InputDecoration(
               labelText: '항목 이름',
               hintText: '예: 체온, 수영',

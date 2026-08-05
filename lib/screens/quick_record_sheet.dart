@@ -49,6 +49,7 @@ class _QuickRecordSheetState extends State<QuickRecordSheet> {
     final record = selected == null
         ? null
         : widget.viewModel.recordFor(widget.childId, widget.date, selected.id);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -58,12 +59,8 @@ class _QuickRecordSheetState extends State<QuickRecordSheet> {
       builder: (context, controller) {
         return ListView(
           controller: controller,
-          padding: EdgeInsets.fromLTRB(
-            20,
-            4,
-            20,
-            24 + MediaQuery.viewInsetsOf(context).bottom,
-          ),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,13 +74,22 @@ class _QuickRecordSheetState extends State<QuickRecordSheet> {
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        '${widget.kind == CategoryKind.health ? '건강' : '학습'} 기록 · 탭하면 바로 저장돼요',
-                        style: const TextStyle(
-                          color: AppColors.muted,
-                          fontWeight: FontWeight.w600,
+                      if (keyboardOpen)
+                        const Text(
+                          '입력 중 · 자동 저장',
+                          style: TextStyle(
+                            color: Color(0xFF5B963A),
+                            fontWeight: FontWeight.w800,
+                          ),
+                        )
+                      else
+                        Text(
+                          '${widget.kind == CategoryKind.health ? '건강' : '학습'} 기록 · 탭하면 바로 저장돼요',
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -94,63 +100,65 @@ class _QuickRecordSheetState extends State<QuickRecordSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 520 ? 5 : 4;
-                return GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: columns,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: .92,
-                  children: [
-                    for (final category in categories)
-                      _QuickCategoryTile(
-                        category: category,
-                        isSelected: category.id == _selectedCategoryId,
-                        isRecorded:
-                            widget.viewModel.recordFor(
+            if (!keyboardOpen) ...[
+              const SizedBox(height: 18),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 520 ? 5 : 4;
+                  return GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    childAspectRatio: .92,
+                    children: [
+                      for (final category in categories)
+                        _QuickCategoryTile(
+                          category: category,
+                          isSelected: category.id == _selectedCategoryId,
+                          isRecorded:
+                              widget.viewModel.recordFor(
+                                widget.childId,
+                                widget.date,
+                                category.id,
+                              ) !=
+                              null,
+                          onTap: () {
+                            widget.viewModel.ensureRecord(
                               widget.childId,
                               widget.date,
                               category.id,
-                            ) !=
-                            null,
-                        onTap: () {
-                          widget.viewModel.ensureRecord(
-                            widget.childId,
-                            widget.date,
-                            category.id,
-                          );
-                          setState(() => _selectedCategoryId = category.id);
-                        },
-                      ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => CategoryManagerScreen(
-                        viewModel: widget.viewModel,
-                        childId: widget.childId,
-                        kind: widget.kind,
-                      ),
-                    ),
+                            );
+                            setState(() => _selectedCategoryId = category.id);
+                          },
+                        ),
+                    ],
                   );
-                  if (mounted) setState(() {});
                 },
-                icon: const Icon(Icons.tune_rounded, size: 19),
-                label: const Text('항목 추가·편집'),
               ),
-            ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => CategoryManagerScreen(
+                          viewModel: widget.viewModel,
+                          childId: widget.childId,
+                          kind: widget.kind,
+                        ),
+                      ),
+                    );
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.tune_rounded, size: 19),
+                  label: const Text('항목 추가·편집'),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             if (selected == null)
               const _EmptySelection()
@@ -299,6 +307,8 @@ class _RecordEditor extends StatelessWidget {
   final GrowthRecord? record;
   final VoidCallback onChanged;
 
+  static const _fieldScrollPadding = EdgeInsets.fromLTRB(20, 20, 20, 140);
+
   @override
   Widget build(BuildContext context) {
     if (record == null) {
@@ -346,230 +356,238 @@ class _RecordEditor extends StatelessWidget {
         ? ['읽기', '쓰기', '듣기', '말하기']
         : ['준비', '연습', '복습', '완료'];
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.skyPale,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  category.icon,
-                  style: const TextStyle(fontSize: 23),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  category.title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              Switch(
-                value: record != null,
-                activeTrackColor: AppColors.green,
-                onChanged: (value) {
-                  if (value) {
-                    viewModel.ensureRecord(childId, date, category.id);
-                  } else {
-                    viewModel.removeRecord(childId, date, category.id);
-                  }
-                  onChanged();
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (isBook) ...[
-            const _FieldLabel('최근 읽은 책'),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                for (final book in viewModel.recentBooks(childId))
-                  ChoiceChip(
-                    label: Text(book),
-                    selected: current.bookName == book,
-                    onSelected: (_) {
-                      viewModel.updateRecord(
-                        childId,
-                        date,
-                        category.id,
-                        bookName: book,
-                      );
-                      onChanged();
-                    },
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.skyPale,
+                    borderRadius: BorderRadius.circular(14),
                   ),
+                  child: Text(
+                    category.icon,
+                    style: const TextStyle(fontSize: 23),
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    category.title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                Switch(
+                  value: record != null,
+                  activeTrackColor: AppColors.green,
+                  onChanged: (value) {
+                    if (value) {
+                      viewModel.ensureRecord(childId, date, category.id);
+                    } else {
+                      viewModel.removeRecord(childId, date, category.id);
+                    }
+                    onChanged();
+                  },
+                ),
               ],
             ),
-            const SizedBox(height: 14),
-            TextFormField(
-              key: ValueKey('${current.id}_book'),
-              initialValue: current.bookName,
-              decoration: const InputDecoration(labelText: '새 책 이름'),
-              textInputAction: TextInputAction.next,
-              onChanged: (value) => viewModel.updateRecord(
-                childId,
-                date,
-                category.id,
-                bookName: value,
+            const SizedBox(height: 16),
+            if (isBook) ...[
+              const _FieldLabel('최근 읽은 책'),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  for (final book in viewModel.recentBooks(childId))
+                    ChoiceChip(
+                      label: Text(book),
+                      selected: current.bookName == book,
+                      onSelected: (_) {
+                        viewModel.updateRecord(
+                          childId,
+                          date,
+                          category.id,
+                          bookName: book,
+                        );
+                        onChanged();
+                      },
+                    ),
+                ],
               ),
-            ),
-            const SizedBox(height: 13),
-          ],
-          if (isWorkbook) ...[
-            TextFormField(
-              key: ValueKey('${current.id}_workbook'),
-              initialValue: current.workbook,
-              decoration: const InputDecoration(labelText: '문제집 이름'),
-              textInputAction: TextInputAction.next,
-              onChanged: (value) => viewModel.updateRecord(
-                childId,
-                date,
-                category.id,
-                workbook: value,
-              ),
-            ),
-            const SizedBox(height: 13),
-          ],
-          if (category.enablePages) ...[
-            TextFormField(
-              key: ValueKey('${current.id}_pages'),
-              initialValue: current.pages,
-              decoration: const InputDecoration(
-                labelText: '오늘 진도',
-                hintText: '예: 24~25쪽',
-              ),
-              onChanged: (value) => viewModel.updateRecord(
-                childId,
-                date,
-                category.id,
-                pages: value,
-              ),
-            ),
-            const SizedBox(height: 13),
-          ],
-          if (category.enableNumber) ...[
-            TextFormField(
-              key: ValueKey('${current.id}_number'),
-              initialValue: current.numberValue,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: '${category.title} 숫자',
-                hintText: category.title == '체온' ? '예: 36.8℃' : '숫자를 입력하세요',
-              ),
-              onChanged: (value) => viewModel.updateRecord(
-                childId,
-                date,
-                category.id,
-                numberValue: value,
-              ),
-            ),
-            const SizedBox(height: 13),
-          ],
-          if (category.enableChecklist) ...[
-            const _FieldLabel('오늘 한 활동'),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: [
-                for (final label in checklistLabels)
-                  FilterChip(
-                    label: Text(label),
-                    selected: current.checklist[label] ?? false,
-                    selectedColor: AppColors.greenPale,
-                    checkmarkColor: const Color(0xFF68A449),
-                    onSelected: (value) {
-                      final next = Map<String, bool>.from(current.checklist)
-                        ..[label] = value;
-                      viewModel.updateRecord(
-                        childId,
-                        date,
-                        category.id,
-                        checklist: next,
-                      );
-                      onChanged();
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 13),
-          ],
-          if (category.enableMemo) ...[
-            TextFormField(
-              key: ValueKey('${current.id}_memo'),
-              initialValue: current.memo,
-              minLines: 1,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: isBook ? '메모' : _memoLabel(category.title),
-                hintText: '간단히 남겨 주세요 (선택)',
-              ),
-              onChanged: (value) => viewModel.updateRecord(
-                childId,
-                date,
-                category.id,
-                memo: value,
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (category.enableCompleted)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: AppColors.green,
-              title: const Text(
-                '완료',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-              value: current.completed,
-              onChanged: (value) {
-                viewModel.updateRecord(
+              const SizedBox(height: 14),
+              TextFormField(
+                key: ValueKey('${current.id}_book'),
+                initialValue: current.bookName,
+                scrollPadding: _fieldScrollPadding,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                decoration: const InputDecoration(labelText: '새 책 이름'),
+                textInputAction: TextInputAction.next,
+                onChanged: (value) => viewModel.updateRecord(
                   childId,
                   date,
                   category.id,
-                  completed: value ?? false,
-                );
-                onChanged();
-              },
-            ),
-          const Divider(height: 24),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.cloud_done_rounded,
-                size: 17,
-                color: Color(0xFF6EAD4B),
-              ),
-              SizedBox(width: 6),
-              Text(
-                '모든 변경사항이 자동 저장됩니다',
-                style: TextStyle(
-                  color: AppColors.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  bookName: value,
                 ),
               ),
+              const SizedBox(height: 13),
             ],
-          ),
-        ],
+            if (isWorkbook) ...[
+              TextFormField(
+                key: ValueKey('${current.id}_workbook'),
+                initialValue: current.workbook,
+                scrollPadding: _fieldScrollPadding,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                decoration: const InputDecoration(labelText: '문제집 이름'),
+                textInputAction: TextInputAction.next,
+                onChanged: (value) => viewModel.updateRecord(
+                  childId,
+                  date,
+                  category.id,
+                  workbook: value,
+                ),
+              ),
+              const SizedBox(height: 13),
+            ],
+            if (category.enablePages) ...[
+              TextFormField(
+                key: ValueKey('${current.id}_pages'),
+                initialValue: current.pages,
+                scrollPadding: _fieldScrollPadding,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                decoration: const InputDecoration(
+                  labelText: '오늘 진도',
+                  hintText: '예: 24~25쪽',
+                ),
+                onChanged: (value) => viewModel.updateRecord(
+                  childId,
+                  date,
+                  category.id,
+                  pages: value,
+                ),
+              ),
+              const SizedBox(height: 13),
+            ],
+            if (category.enableNumber) ...[
+              TextFormField(
+                key: ValueKey('${current.id}_number'),
+                initialValue: current.numberValue,
+                scrollPadding: _fieldScrollPadding,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: '${category.title} 숫자',
+                  hintText: category.title == '체온' ? '예: 36.8℃' : '숫자를 입력하세요',
+                ),
+                onChanged: (value) => viewModel.updateRecord(
+                  childId,
+                  date,
+                  category.id,
+                  numberValue: value,
+                ),
+              ),
+              const SizedBox(height: 13),
+            ],
+            if (category.enableChecklist) ...[
+              const _FieldLabel('오늘 한 활동'),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  for (final label in checklistLabels)
+                    FilterChip(
+                      label: Text(label),
+                      selected: current.checklist[label] ?? false,
+                      selectedColor: AppColors.greenPale,
+                      checkmarkColor: const Color(0xFF68A449),
+                      onSelected: (value) {
+                        final next = Map<String, bool>.from(current.checklist)
+                          ..[label] = value;
+                        viewModel.updateRecord(
+                          childId,
+                          date,
+                          category.id,
+                          checklist: next,
+                        );
+                        onChanged();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 13),
+            ],
+            if (category.enableMemo) ...[
+              TextFormField(
+                key: ValueKey('${current.id}_memo'),
+                initialValue: current.memo,
+                scrollPadding: _fieldScrollPadding,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                minLines: 1,
+                maxLines: 3,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: isBook ? '메모' : _memoLabel(category.title),
+                  hintText: '간단히 남겨 주세요 (선택)',
+                ),
+                onChanged: (value) => viewModel.updateRecord(
+                  childId,
+                  date,
+                  category.id,
+                  memo: value,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (category.enableCompleted)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: AppColors.green,
+                title: const Text(
+                  '완료',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                value: current.completed,
+                onChanged: (value) {
+                  viewModel.updateRecord(
+                    childId,
+                    date,
+                    category.id,
+                    completed: value ?? false,
+                  );
+                  onChanged();
+                },
+              ),
+            const Divider(height: 24),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.cloud_done_rounded,
+                  size: 17,
+                  color: Color(0xFF6EAD4B),
+                ),
+                SizedBox(width: 6),
+                Text(
+                  '모든 변경사항이 자동 저장됩니다',
+                  style: TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
